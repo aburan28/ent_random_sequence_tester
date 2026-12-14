@@ -6,6 +6,8 @@
 #   Default binary is src/ent; build it first with (cd src && make).
 #
 #   Every section prints the finding number from the review document.
+#   Finding 11 shows on builds where the compiler fuses multiply and
+#   add (arm64 with the stock flags); elsewhere it prints "undefined".
 
 ENT=${1:-./src/ent}
 if [ ! -x "$ENT" ]; then
@@ -57,3 +59,20 @@ echo "=============================================================="
 echo "exit status after 'ent -z': $?   (expected non-zero)"
 "$ENT" /nonexistent/file 2>/dev/null | sed -n '1p' \
     | sed 's/^/"Cannot open file" appeared on STDOUT: /'
+
+echo
+echo "=============================================================="
+echo "10. A read error is treated as end of file"
+echo "=============================================================="
+mkdir "$WORK/adir"
+"$ENT" "$WORK/adir" 2>&1 | sed -n '1p'
+"$ENT" "$WORK/adir" > /dev/null 2>&1
+echo "exit status after reading a directory: $?"
+
+echo
+echo "=============================================================="
+echo "11. Large constant input is not recognised as constant"
+echo "=============================================================="
+python3 -c "import sys; sys.stdout.buffer.write(b'\xff'*1000001)" > "$WORK/ff.bin" 2>/dev/null \
+    || perl -e 'print "\xff" x 1000001' > "$WORK/ff.bin"
+"$ENT" "$WORK/ff.bin" | grep 'Serial correlation'
