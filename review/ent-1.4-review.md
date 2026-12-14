@@ -157,7 +157,7 @@ of this 9267 byte file by 0 percent.
 
 The same samples print the arithmetic mean to two decimals
 (`Arithmetic mean value of data bytes is 125.93`), while `src/ent.c:272` uses
-`%1.4f`. The documented output has not matched the program for some years.
+`%1.4f`. The documented output does not match the program.
 
 ### 7. Prose errors
 
@@ -176,10 +176,12 @@ The same samples print the arithmetic mean to two decimals
 
 1969 is the first edition; ISBN 978-0-201-89684-8 is the third edition, 1997.
 The two cannot both describe one book. This matters because the page
-references are edition-specific: "pp. 35-40" for chi-square and "pp. 64-65"
-for serial correlation are first-edition pages, so a reader who buys the ISBN
-given will not find the cited material there. Worth settling which edition the
-page numbers refer to and making the citation consistent with it.
+references are edition-specific -- "pp. 35-40" for chi-square and "pp. 64-65"
+for serial correlation -- so a reader cannot tell which edition to open.
+Worth settling which edition the page numbers refer to and making the year and
+the ISBN consistent with it. (The edition of the ISBN was confirmed against
+Knuth's own TAOCP page and the publisher's listing; the page numbers were not
+checked against either edition.)
 
 ### 9. `README.md` lists a reference it never cites
 
