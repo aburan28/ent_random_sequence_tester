@@ -27,6 +27,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <errno.h>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -48,27 +49,32 @@
 
 extern double pochisq(const double ax, const int df);
 
-/*  HELP  --  Print information on how to call  */
+/*  HELP  --  Print information on how to call.  The text goes
+              to standard output when it was asked for and to
+              standard error when it reports a mistake.  */
 
-static void help(void)
+static void help(FILE *fo)
 {
-        printf("ent --  Test randomness of file.  Call with");
-        printf("\n            ent [options] [input-file]");
-        printf("\n");
-        printf("\n        Options:   -b   Treat input as a stream of bits");
-        printf("\n                   -c   Print occurrence counts");
-        printf("\n                   -f   Fold upper to lower case letters");
-        printf("\n                   -t   Terse output in CSV format");
-        printf("\n                   -u   Print this message\n");
-        printf("\nVersion " VERSION);
-        printf("\nBy John Walker");
-        printf("\n   https://www.fourmilab.ch/\n");
+        fprintf(fo, "ent --  Test randomness of file.  Call with");
+        fprintf(fo, "\n            ent [options] [input-file]");
+        fprintf(fo, "\n");
+        fprintf(fo, "\n        Options:   -b   Treat input as a stream of bits");
+        fprintf(fo, "\n                   -c   Print occurrence counts");
+        fprintf(fo, "\n                   -f   Fold upper to lower case letters");
+        fprintf(fo, "\n                   -t   Terse output in CSV format");
+        fprintf(fo, "\n                   -u   Print this message\n");
+        fprintf(fo, "\nVersion " VERSION);
+        fprintf(fo, "\nBy John Walker");
+        fprintf(fo, "\n   https://www.fourmilab.ch/\n");
 }
 
 /*  GETOPT  --  Dumb version of getopt for brain-dead Windows.  */
 
 #ifdef _WIN32
 static int optind = 1;
+static int opterr = 1;                /* Accepted for compatibility; this
+                                         getopt never prints messages */
+static int optopt = 0;                /* Option letter which was rejected */
 
 static int getopt(int argc, char *argv[], char *opts)
 {
@@ -89,7 +95,11 @@ static int getopt(int argc, char *argv[], char *opts)
     if (*opp == 0) {
         opp = NULL;
     }
-    return strchr(opts, o) == NULL ? '?' : o;
+    if (strchr(opts, o) == NULL) {
+        optopt = o;
+        return '?';
+    }
+    return o;
 }
 #endif
 
@@ -109,7 +119,13 @@ int main(int argc, char *argv[])
             binary = FALSE,           /* Treat input as a bitstream */
             terse = FALSE;            /* Terse (CSV format) output */
 
-        while ((opt = getopt(argc, argv, "bcftuv?BCFTUV")) != -1) {
+        /* "?" is deliberately absent from the option string.  getopt()
+           returns '?' both for "-?" and for an option it does not know,
+           leaving the letter it saw in optopt, which lets us tell a
+           request for help from a mistake. */
+
+        opterr = 0;                   /* We print our own messages */
+        while ((opt = getopt(argc, argv, "bcftuvBCFTUV")) != -1) {
             switch (toISOlower(opt)) {
                  case 'b':
                     binary = TRUE;
@@ -127,21 +143,29 @@ int main(int argc, char *argv[])
                     terse = TRUE;
                     break;
 
-                 case '?':
                  case 'u':
                  case 'v':
-                    help();
+                    help(stdout);
                     return 0;
+
+                 case '?':
+                    if (optopt == '?') {
+                       help(stdout);
+                       return 0;
+                    }
+                    fprintf(stderr, "ent: unknown option -%c\n\n", optopt);
+                    help(stderr);
+                    return 2;
             }
         }
         if (optind < argc) {
            if (optind != (argc - 1)) {
-              printf("Duplicate file name.\n");
-              help();
+              fprintf(stderr, "Duplicate file name.\n");
+              help(stderr);
               return 2;
            }
            if ((fp = fopen(argv[optind], "rb")) == NULL) {
-              printf("Cannot open file %s\n", argv[optind]);
+              fprintf(stderr, "Cannot open file %s\n", argv[optind]);
               return 2;
            }
         }
@@ -198,9 +222,31 @@ int main(int argc, char *argv[])
            }
            rt_add(&ocb, 1);
         }
+
+        /* fgetc() returns EOF both at the end of the input and when a
+           read fails.  Results computed from part of the input would be
+           indistinguishable from results for all of it, so a read error
+           is reported and nothing is printed. */
+
+        if (ferror(fp)) {
+           fprintf(stderr, "ent: error reading %s: %s\n",
+              (optind < argc) ? argv[optind] : "standard input",
+              strerror(errno));
+           return 2;
+        }
         fclose(fp);
 
-        /* Complete calculation and return sequence metrics */
+        /* None of the statistics is defined for an empty input: say so
+           and fail, rather than print the result of dividing by zero. */
+
+        if (totalc == 0) {
+           fprintf(stderr, "ent: input is empty; there is nothing to test.\n");
+           return 1;
+        }
+
+        /* Complete calculation and return sequence metrics.  A metric
+           which cannot be computed from this input is returned as NaN;
+           terse mode prints it as "nan". */
 
         rt_end(&ent, &chisq, &mean, &montepi, &scc);
 
@@ -263,7 +309,7 @@ int main(int argc, char *argv[])
            if (chip < 0.0001) {
               printf("would exceed this value less than 0.01 percent of the times.\n\n");
            } else if (chip > 0.9999) {
-              printf("would exceed this value more than than 99.99 percent of the times.\n\n");
+              printf("would exceed this value more than 99.99 percent of the times.\n\n");
            } else {
               printf("would exceed this value %1.2f percent of the times.\n\n",
                  chip * 100);
@@ -271,13 +317,18 @@ int main(int argc, char *argv[])
            printf(
               "Arithmetic mean value of data %ss is %1.4f (%.1f = random).\n",
               samp, mean, binary ? 0.5 : 127.5);
-           printf("Monte Carlo value for Pi is %1.9f (error %1.2f percent).\n",
-              montepi, 100.0 * (fabs(PI - montepi) / PI));
-           printf("Serial correlation coefficient is ");
-           if (scc >= -99999) {
-              printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
+           printf("Monte Carlo value for Pi is ");
+           if (isnan(montepi)) {
+              printf("undefined (fewer than 6 bytes of input).\n");
            } else {
+              printf("%1.9f (error %1.2f percent).\n",
+                 montepi, 100.0 * (fabs(PI - montepi) / PI));
+           }
+           printf("Serial correlation coefficient is ");
+           if (isnan(scc)) {
               printf("undefined (all values equal!).\n");
+           } else {
+              printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
            }
         }
 

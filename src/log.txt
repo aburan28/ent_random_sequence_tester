@@ -21,3 +21,45 @@ the pre-built Win32 executable, as it has not been tested for more
 than a decade and I no longer support legacy proprietary platforms.
 The WIN32 code remains in the source if somebody wants to try to
 get it to work.
+
+2026 December 14
+
+An empty input no longer produces "nan" results and a claim that
+the file can be compressed by 100 percent.  The program reports
+that the input is empty on standard error and exits with status 1.
+rt_end() returns NaN for every statistic in this case instead of
+dividing by zero.
+
+Input shorter than six bytes supplies no co-ordinate pairs to the
+Monte Carlo computation of Pi, which was reported as "nan".  It is
+now reported as undefined.
+
+A serial correlation coefficient which is undefined because all
+the samples are equal was returned by rt_end() as -100000, and
+terse mode printed that number as if it were a measurement.
+rt_end() now returns NaN, which terse mode prints as "nan".  The
+same applies to an undefined Monte Carlo value of Pi.
+
+Corrected "more than than 99.99 percent" in the chi-square report.
+
+An unrecognised option now produces a message and the how-to-call
+information on standard error and exit status 2; previously the
+how-to-call information went to standard output with status 0.
+The "Cannot open file" and "Duplicate file name" messages are
+written to standard error instead of standard output.  The -u
+and -? options still print to standard output with status 0.
+
+An error while reading the input was taken for the end of the
+input: a directory given as the input file, a closed standard
+input or a stream which failed part of the way through produced
+an ordinary report with exit status 0.  A read error is now
+reported on standard error with exit status 2, and no results
+are printed.
+
+The test for an undefined serial correlation coefficient compared
+the denominator with zero.  Where the compiler fuses the multiply
+and subtract which compute it (ARM64 with the stock flags, for
+one) the denominator of a constant input is not zero once the
+square of the sum of the samples exceeds 2^53, and a file of
+372183 or more 0xFF bytes was given a coefficient of 1.  Constant
+input is now recognised from the bin counts.

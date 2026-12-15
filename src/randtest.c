@@ -132,15 +132,41 @@ void rt_add(void *buf, int bufl)
 void rt_end(double *r_ent, double *r_chisq, double *r_mean,
             double *r_montepicalc, double *r_scc)
 {
-    int i;
+    int i, constant = FALSE;
 
-    /* Complete calculation of serial correlation coefficient */
+    /* With no input every statistic below is undefined: each of
+       them divides by the number of samples.  Return NaN for all
+       of them rather than dividing by zero. */
+
+    if (totalc == 0) {
+       *r_ent = *r_chisq = *r_mean = *r_montepicalc = *r_scc = NAN;
+       return;
+    }
+
+    /* Complete calculation of serial correlation coefficient.
+       If every sample has the same value the coefficient is
+       undefined (zero divided by zero), which we report as NaN.
+
+       That case is recognised from the bin counts, not by finding
+       the denominator equal to zero.  The denominator is the
+       difference of two large numbers, and a compiler which fuses
+       the multiplication and the subtraction (as GCC and Clang do
+       for ARM64, among others) leaves a rounding error in place of
+       zero once the sum of the samples squared exceeds 2^53.  The
+       zero test remains to guard the division. */
+
+    for (i = 0; i < (binary ? 2 : 256); i++) {
+       if (ccount[i] == totalc) {
+          constant = TRUE;
+          break;
+       }
+    }
 
     scct1 = scct1 + scclast * sccu0;
     scct2 = scct2 * scct2;
     scc = totalc * scct3 - scct2;
-    if (scc == 0.0) {
-       scc = -100000;
+    if (constant || (scc == 0.0)) {
+       scc = NAN;
     } else {
        scc = (totalc * scct1 - scct2) / scc;
     }
@@ -169,9 +195,14 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
     }
 
     /* Calculate Monte Carlo value for PI from percentage of hits
-       within the circle */
+       within the circle.  Input shorter than MONTEN bytes supplies
+       no co-ordinate pairs at all, so the value is undefined. */
 
-    montepi = 4.0 * (((double) inmont) / mcount);
+    if (mcount == 0) {
+       montepi = NAN;
+    } else {
+       montepi = 4.0 * (((double) inmont) / mcount);
+    }
 
     /* Return results through arguments */
 
