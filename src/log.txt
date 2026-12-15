@@ -48,3 +48,18 @@ how-to-call information went to standard output with status 0.
 The "Cannot open file" and "Duplicate file name" messages are
 written to standard error instead of standard output.  The -u
 and -? options still print to standard output with status 0.
+
+An error while reading the input was taken for the end of the
+input: a directory given as the input file, a closed standard
+input or a stream which failed part of the way through produced
+an ordinary report with exit status 0.  A read error is now
+reported on standard error with exit status 2, and no results
+are printed.
+
+The test for an undefined serial correlation coefficient compared
+the denominator with zero.  Where the compiler fuses the multiply
+and subtract which compute it (ARM64 with the stock flags, for
+one) the denominator of a constant input is not zero once the
+square of the sum of the samples exceeds 2^53, and a file of
+372183 or more 0xFF bytes was given a coefficient of 1.  Constant
+input is now recognised from the bin counts.

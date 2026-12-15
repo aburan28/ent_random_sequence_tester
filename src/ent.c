@@ -27,6 +27,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <errno.h>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -220,6 +221,18 @@ int main(int argc, char *argv[])
                ccount[ocb]++;         /* Update counter for this bin */
            }
            rt_add(&ocb, 1);
+        }
+
+        /* fgetc() returns EOF both at the end of the input and when a
+           read fails.  Results computed from part of the input would be
+           indistinguishable from results for all of it, so a read error
+           is reported and nothing is printed. */
+
+        if (ferror(fp)) {
+           fprintf(stderr, "ent: error reading %s: %s\n",
+              (optind < argc) ? argv[optind] : "standard input",
+              strerror(errno));
+           return 2;
         }
         fclose(fp);
 

@@ -322,7 +322,9 @@ The values calculated are as follows:
     the how-to-call information was requested with <b>-u</b>),
     1 if the input was empty, in which case there is nothing to
     test and no results are written, and 2 if an option was not
-    recognised or the input file could not be opened.
+    recognised, the input file could not be opened, or an error
+    occurred while reading the input.  Results are never written
+    for input which could not be read to its end.
 </p>
 
 <h3><a name="Terse" class="i">TERSE MODE OUTPUT FORMAT</a></h3>

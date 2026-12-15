@@ -132,7 +132,7 @@ void rt_add(void *buf, int bufl)
 void rt_end(double *r_ent, double *r_chisq, double *r_mean,
             double *r_montepicalc, double *r_scc)
 {
-    int i;
+    int i, constant = FALSE;
 
     /* With no input every statistic below is undefined: each of
        them divides by the number of samples.  Return NaN for all
@@ -145,12 +145,27 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
 
     /* Complete calculation of serial correlation coefficient.
        If every sample has the same value the coefficient is
-       undefined (zero divided by zero), which we report as NaN. */
+       undefined (zero divided by zero), which we report as NaN.
+
+       That case is recognised from the bin counts, not by finding
+       the denominator equal to zero.  The denominator is the
+       difference of two large numbers, and a compiler which fuses
+       the multiplication and the subtraction (as GCC and Clang do
+       for ARM64, among others) leaves a rounding error in place of
+       zero once the sum of the samples squared exceeds 2^53.  The
+       zero test remains to guard the division. */
+
+    for (i = 0; i < (binary ? 2 : 256); i++) {
+       if (ccount[i] == totalc) {
+          constant = TRUE;
+          break;
+       }
+    }
 
     scct1 = scct1 + scclast * sccu0;
     scct2 = scct2 * scct2;
     scc = totalc * scct3 - scct2;
-    if (scc == 0.0) {
+    if (constant || (scc == 0.0)) {
        scc = NAN;
     } else {
        scc = (totalc * scct1 - scct2) / scc;
